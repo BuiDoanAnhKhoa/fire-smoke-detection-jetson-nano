@@ -26,6 +26,8 @@ __pycache__/
 .pytest_cache/
 .env
 .env.*
+firebase_jetson.json
+firebase-config.js
 *.pem
 *.key
 .aws/

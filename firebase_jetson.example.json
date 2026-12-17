@@ -1,0 +1,7 @@
+{
+  "apiKey": "YOUR_FIREBASE_WEB_API_KEY",
+  "databaseURL": "https://YOUR_PROJECT-default-rtdb.YOUR_REGION.firebasedatabase.app",
+  "email": "YOUR_FIREBASE_USER_EMAIL",
+  "password": "YOUR_FIREBASE_USER_PASSWORD",
+  "path": "/ai_camera/latest"
+}

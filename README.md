@@ -2,12 +2,12 @@
 
 A computer vision project that detects **fire and smoke** using a fine-tuned
 YOLOv8n model. Built as part of PBL5, with **NVIDIA Jetson Nano 2GB deployment and
-ESP32 sensor fusion planned as the next stage**.
+planned ESP32 sensor fusion**.
 
 **Completed:** dataset auditing, visual grouping, GPU training, held-out evaluation,
-and a Python inference interface for images, videos, and webcams.
-**Next:** validate the IMX219 camera, export ONNX, build TensorRT on the Jetson,
-measure device performance, and integrate sensor readings over MQTT.
+TensorRT FP16 deployment on Jetson Nano 2GB with live IMX219-160 camera inference
+(**28.71 FPS headless**, **22.0 FPS** with preview over VNC), and a Firebase + MJPEG
+Web Dashboard integrated alongside the group's ESP32 subsystem.
 
 | Model | Test mAP50 | Test mAP50–95 | Checkpoint | Training GPU |
 |---|---:|---:|---:|---|
@@ -19,9 +19,11 @@ measure device performance, and integrate sensor readings over MQTT.
   <img src="pictures/hardware-jetsonNano-camera-IMX219-160.jpeg" alt="Project hardware: Jetson Nano connected to an IMX219 camera" width="420">
 </p>
 
-The project's Jetson Nano and IMX219-160 camera are shown above. The operating
-system is installed; **model deployment and Jetson FPS have not yet been verified**.
-The intended sensor subsystem uses ESP32, MQ-2, DHT11, and an IR flame sensor.
+The project's Jetson Nano and IMX219-160 camera are shown above. YOLOv8n (`416×416`,
+TensorRT 8.2 FP16) runs at **28.71 FPS headless** (**23.68 ms** GPU inference per frame,
+**32.98 ms** total AI latency) and pushes live fire/smoke status to Firebase while
+streaming MJPEG video to the web dashboard alongside the ESP32 subsystem (MQ-2, DHT11,
+IR flame sensor).
 
 ## What this project implements
 
@@ -43,7 +45,7 @@ flowchart LR
     C --> D[Select best.pt on validation]
     D --> E[Held-out evaluation]
     D --> F[Image / video / webcam inference]
-    D -. Planned .-> G[ONNX and TensorRT on Jetson Nano]
+    D --> G[ONNX and TensorRT on Jetson Nano]
     G -. Planned .-> H[Camera + MQTT sensor fusion]
 ```
 
@@ -133,7 +135,11 @@ be audited before claiming exact reproduction of the published scores.
 ## Repository layout
 
 ```text
-├── predict_fire.py       # Image, video, and webcam inference
+├── predict_jetson.py     # TensorRT inference on CSI camera or still image
+├── firebase_sync.py      # Non-blocking Firebase RTDB status publisher (/ai_camera/latest)
+├── mjpeg_stream.py       # Low-latency MJPEG video streamer for the web dashboard
+├── web-dashboard/        # Integrated ESP32 + Jetson Nano AI web dashboard (HTML/JS)
+├── predict_fire.py       # Image, video, and webcam inference (PC)
 ├── train_local.py        # Training and best-checkpoint evaluation
 ├── requirements.txt      # Project dependencies; install PyTorch separately
 ├── models/               # Trained best.pt and pretrained-model provenance
@@ -141,18 +147,18 @@ be audited before claiming exact reproduction of the published scores.
 ├── support/              # Audit, grouping, checks, metrics, source history
 ├── results/              # Recorded metrics, settings, plots, examples
 ├── pictures/             # Jetson/camera and ESP32 hardware photographs
-└── docs/                 # Deployment roadmap
+└── docs/                 # Deployment guide and verification records
 ```
 
 ## Deployment roadmap
 
 - [x] Train and evaluate YOLOv8n on the desktop GPU.
 - [x] Package model weights, inference code, and experiment evidence.
-- [ ] Verify JetPack/TensorRT versions and the IMX219 camera.
-- [ ] Export ONNX and verify predictions against PyTorch.
-- [ ] Build a TensorRT engine on the Jetson Nano; benchmark input sizes.
-- [ ] Measure camera latency, FPS, RAM usage, and missed detections.
-- [ ] Integrate timestamped ESP32 readings over MQTT and evaluate alarm behavior.
+- [x] Verify JetPack/TensorRT versions and the IMX219 camera.
+- [x] Export ONNX and verify predictions against PyTorch.
+- [x] Build a TensorRT engine on the Jetson Nano and run still-image verification.
+- [x] Measure sustained CSI camera FPS, GPU latency, RAM usage, and thermals on Jetson Nano 2GB.
+- [x] Integrate live Jetson Nano AI status + MJPEG video with the ESP32 Firebase Web Dashboard.
 
 See [the deployment roadmap](docs/DEPLOYMENT.md). Hardware optimization and sensor
 fusion are future milestones, not completed results.

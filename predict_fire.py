@@ -4,7 +4,7 @@ from datetime import datetime
 from pathlib import Path
 
 
-def main():
+def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', default='0', help='Webcam index, image, image directory, or video path')
     parser.add_argument('--model', type=Path, default=Path(__file__).resolve().parent / 'models/best.pt')
@@ -19,6 +19,11 @@ def main():
         parser.error(f'Model does not exist: {args.model}')
     if not 0 <= args.conf <= 1 or args.imgsz < 32:
         parser.error('conf must be between 0 and 1, and imgsz must be at least 32')
+    return args, parser
+
+
+def main():
+    args, parser = parse_args()
     from ultralytics import YOLO
     # 1. Load the learned weights. This does not train the model.
     model = YOLO(str(args.model))
@@ -28,14 +33,24 @@ def main():
     print(f'Model: {args.model}\nClasses: {model.names}\nDevice: {args.device}\nConfidence: {args.conf}')
     name = datetime.now().strftime('predict_%Y%m%d_%H%M%S_%f')
     # 2. Process one frame at a time, keeping video memory usage bounded.
-    results = model.predict(source=source, device=args.device, imgsz=args.imgsz, conf=args.conf,
-                            stream=True, show=args.show, save=args.save, verbose=True,
-                            project=str(args.output.resolve()), name=name, exist_ok=False)
+    results = model.predict(
+        source=source,
+        device=args.device,
+        imgsz=args.imgsz,
+        conf=args.conf,
+        stream=True,
+        show=args.show,
+        save=args.save,
+        verbose=True,
+        project=str(args.output.resolve()),
+        name=name,
+        exist_ok=False,
+    )
     count = 0
     try:
-        for result in results:
+        # Mỗi lượt đọc một kết quả và để Ultralytics hiển thị/lưu theo tùy chọn.
+        for _ in results:
             count += 1
-            # Ultralytics displays/saves predictions according to --show/--save.
     except KeyboardInterrupt:
         print('\nStopped by user.')
     finally:

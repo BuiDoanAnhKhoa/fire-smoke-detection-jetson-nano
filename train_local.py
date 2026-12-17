@@ -1,6 +1,7 @@
 """Train YOLOv8n, load its best checkpoint, then evaluate fire/smoke detection.
 """
 import argparse
+import gc
 from datetime import datetime
 from pathlib import Path
 
@@ -9,12 +10,10 @@ from support.metrics import save_metrics
 ROOT = Path(__file__).resolve().parent
 
 
-def train(name):
-    import torch
+def training_paths(name):
     import yaml
-    from ultralytics import YOLO
 
-    # 1. Check the inputs and protect existing experiments from being overwritten.
+    # Mỗi lần train ghi vào một thư mục thí nghiệm riêng.
     data = ROOT / "HomeFire/data_grouped.yaml"
     pretrained = ROOT / "models/yolov8n.pt"
     output = ROOT / "results/experiments" / name
@@ -26,10 +25,18 @@ def train(name):
     for split in ("train", "val", "test"):
         if not Path(dataset[split]).is_file():
             raise FileNotFoundError(f"Missing {split} image list: {dataset[split]}")
+    return data, pretrained, output
+
+
+def train(name):
+    import torch
+    from ultralytics import YOLO
+
+    data, pretrained, output = training_paths(name)
     if not torch.cuda.is_available():
         raise RuntimeError("GPU training requires a CUDA-enabled PyTorch installation and a compatible NVIDIA GPU.")
 
-    # 2. Fine-tune the COCO-pretrained model
+    # Khởi tạo từ trọng số COCO, sau đó fine-tune trọng số trên HomeFire.
     model = YOLO(str(pretrained))
     model.train(
         data=str(data),
@@ -60,11 +67,19 @@ def train(name):
     )
     best_path = Path(model.trainer.save_dir) / "weights/best.pt"
     del model
-    import gc
     gc.collect()
     torch.cuda.empty_cache()
 
-    # 3. Evaluate the selected best.pt, not the last training epoch.
+    evaluations = evaluate_checkpoint(best_path, data)
+    save_metrics(evaluations, best_path)
+    print(f"Best model: {best_path}")
+    print(f"Report: {best_path.parent.parent / 'REPORT.md'}")
+
+
+def evaluate_checkpoint(best_path, data):
+    """Dùng cùng checkpoint và cấu hình đánh giá cho cả val và test."""
+    from ultralytics import YOLO
+
     best = YOLO(str(best_path))
     evaluations = {}
     for split in ("val", "test"):
@@ -77,10 +92,7 @@ def train(name):
             exist_ok=False,
         )
 
-    # 4. Save a short report. Formatting lives in support/ to keep this flow clear.
-    save_metrics(evaluations, best_path)
-    print(f"Best model: {best_path}")
-    print(f"Report: {best_path.parent.parent / 'REPORT.md'}")
+    return evaluations
 
 
 def main():
