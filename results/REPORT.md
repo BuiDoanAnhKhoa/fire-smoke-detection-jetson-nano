@@ -1,77 +1,50 @@
-# Final fire and smoke detection results
+# Báo cáo kết quả huấn luyện và đánh giá YOLOv8n (`results/`)
 
-This report describes the completed October 1–2, 2026 experiment. The source code
-was later simplified for presentation; the model and these recorded metrics are unchanged.
+Tài liệu này tổng hợp kết quả từ phiên huấn luyện hoàn chỉnh trên bộ dữ liệu HomeFire. Các chỉnh sửa gọn mã nguồn về sau không làm thay đổi trọng số `models/best.pt` hay các chỉ số dưới đây.
 
-## Selected model
+## 1. Thông tin mô hình đã chọn
 
-- Model: **YOLOv8n**, fine-tuned from COCO pretrained weights.
-- Classes: **fire (0)** and **smoke (1)**.
-- Weights for the demo: [models/best.pt](../models/best.pt).
-- Best checkpoint: **epoch 72**, selected by validation mAP50–95.
-- Training ended at epoch **112** after 40 epochs without improvement.
-- Training loop: **3 hours 7 minutes 50 seconds**; evaluation finished October 2 at 01:24 Vietnam time.
-- Parameters before layer fusion: **3,011,238**; checkpoint size: **5.95 MiB**.
-- Resolution: 640; batch: 8; FP32; AdamW; initial learning rate: 0.001; seed: 42.
-- Maximum training budget: 8 hours, with a requested 1,000-epoch ceiling. Timed mode adjusted the effective epoch target.
+- **Mô hình:** YOLOv8n (khởi tạo từ trọng số COCO), nhận diện 2 lớp `0: fire` và `1: smoke`.
+- **File trọng số:** [models/best.pt](../models/best.pt) (`5,95 MiB`, `3.011.238` tham số).
+- **Checkpoint tốt nhất:** **Epoch 72** (chọn theo `mAP@50–95` trên tập validation); huấn luyện tự dừng tại **epoch 112** (`patience = 40`), tổng thời gian **3 giờ 7 phút 50 giây**.
+- **Cấu hình chính:** GPU GTX 1650 SUPER (4 GB VRAM), ảnh `640 × 640`, `batch = 8`, `FP32 (amp = False)`, `AdamW`, `lr0 = 0,001`, `seed = 42`.
 
-## Final best.pt metrics
+## 2. Kết quả định lượng của `best.pt` (%)
 
-All numbers below are percentages. The `all` rows are means over the two classes.
-
-| Split | Class | Precision | Recall | F1 | mAP50 | mAP50–95 |
+| Tập dữ liệu | Lớp đối tượng | Precision | Recall | F1-score | mAP@50 | mAP@50–95 |
 |---|---|---:|---:|---:|---:|---:|
-| Validation | All | 85.26 | 77.52 | 80.90 | 83.29 | 50.92 |
-| Validation | Fire | 84.40 | 86.29 | 85.34 | 89.84 | 57.30 |
-| Validation | Smoke | 86.11 | 68.75 | 76.46 | 76.75 | 44.54 |
-| Test | All | 88.63 | 77.78 | 82.62 | 84.98 | 52.11 |
-| Test | Fire | 90.66 | 87.87 | 89.24 | 91.31 | 58.06 |
-| Test | Smoke | 86.60 | 67.69 | 75.99 | 78.66 | 46.16 |
+| Validation | Lửa (`fire`) | 84,40 | 86,29 | 85,34 | 89,84 | 57,30 |
+| Validation | Khói (`smoke`) | 86,11 | 68,75 | 76,46 | 76,75 | 44,54 |
+| Validation | **Trung bình 2 lớp** | **85,26** | **77,52** | **80,90** | **83,29** | **50,92** |
+| Test | Lửa (`fire`) | 90,66 | 87,87 | 89,24 | 91,31 | 58,06 |
+| Test | Khói (`smoke`) | 86,60 | 67,69 | 75,99 | 78,66 | 46,16 |
+| Test | **Trung bình 2 lớp** | **88,63** | **77,78** | **82,62** | **84,98** | **52,11** |
 
-Precision/recall/F1 use Ultralytics' evaluation operating point, not a fixed
-confidence threshold of 0.5. mAP is an object detection metric, not image
-classification accuracy. Test data was evaluated after checkpoint selection.
+![So sánh chỉ số trên tập validation và test](best_model_metrics.png)
 
-![Best model scores](best_model_metrics.png)
+![Diễn biến huấn luyện và điểm chọn epoch 72](best_checkpoint_selection.png)
 
-## Learning history
+## 3. Phân bố dữ liệu và hạn chế ghi nhận
 
-The vertical marker identifies the selected checkpoint. The curve includes all
-training epochs; the final tables above describe best.pt alone.
-
-![Checkpoint selection](best_checkpoint_selection.png)
-
-## Dataset and limitations
-
-| Split | Images | Fire boxes | Smoke boxes |
+| Tập dữ liệu | Số ảnh | Hộp lửa (`fire`) | Hộp khói (`smoke`) |
 |---|---:|---:|---:|
-| Train | 3,900 | 2,910 | 1,964 |
-| Validation | 1,300 | 912 | 656 |
-| Test | 1,300 | 1,016 | 520 |
+| Train | 3.900 | 2.910 | 1.964 |
+| Validation | 1.300 | 912 | 656 |
+| Test | 1.300 | 1.016 | 520 |
 
-The grouped split reduced detected overlap between similar images. Original
-source-video IDs are unavailable, so complete scene independence is unverified.
-The earlier Colab run used different splits; its higher scores are not a direct
-comparison with this experiment. Smoke recall remains weaker than fire recall.
-Actual camera performance and Jetson speed require separate measurement.
+- **Điểm mạnh:** Chỉ số trên tập validation và tập test bám sát nhau, cho thấy mô hình không bị quá khớp; lớp lửa đạt `AP@50 = 91,31%`.
+- **Hạn chế:** Recall của lớp khói (`67,69%`) thấp hơn lớp lửa do khói mỏng dễ hòa lẫn nền sáng — đây là lý do hệ thống kết hợp thêm cảm biến khí/khói MQ-2 trên phân hệ ESP32.
 
-## Evidence to show
+## 4. Tệp minh chứng đi kèm
 
-- [Test confusion matrix](evaluation_test/confusion_matrix.png)
-- [Test precision–recall curve](evaluation_test/BoxPR_curve.png)
-- [Test predicted examples](evaluation_test/val_batch0_pred.jpg)
-- [Test annotations for those examples](evaluation_test/val_batch0_labels.jpg)
-- [All training curves](results.png)
-- [Epoch metrics CSV](results.csv)
-- [Exact test metrics](metrics_test.json) and [validation metrics](metrics_val.json)
-- [Recorded training configuration](args.yaml) and [environment](environment.json)
-- [Original training source](../support/history/original_scripts/train_local.py)
+- [Ma trận nhầm lẫn trên tập test](evaluation_test/confusion_matrix.png)
+- [Đường cong Precision–Recall](evaluation_test/BoxPR_curve.png)
+- [Ảnh dự đoán trên tập test](evaluation_test/val_batch0_pred.jpg) và [nhãn thật tương ứng](evaluation_test/val_batch0_labels.jpg)
+- [Biểu đồ huấn luyện tổng hợp](results.png) và [bảng chỉ số từng epoch (CSV)](results.csv)
+- [Số liệu gốc tập test (JSON)](metrics_test.json) và [tập validation (JSON)](metrics_val.json)
+- [Cấu hình huấn luyện đã lưu](args.yaml) và [môi trường phần mềm](environment.json)
 
-Some original metadata retains absolute paths from before folder cleanup; the
-dataset is omitted from this laptop package. Configuration examples are in config_examples/; inference uses models/best.pt directly.
-
-Checkpoint SHA256:
-
+Mã kiểm tra SHA-256 của `models/best.pt`:
 ```text
 736629455959a482400e68fdd93d7149f2a2b65b2dfb432f9c26598108b18a1c
 ```

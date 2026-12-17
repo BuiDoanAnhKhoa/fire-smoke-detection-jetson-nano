@@ -97,17 +97,17 @@ yolo export model=models/best.pt format=onnx imgsz=416 opset=12 simplify=True
 **3. Cấu hình Firebase (tùy chọn, nếu muốn đẩy cảnh báo lên Web):**
 - Tạo file `firebase_jetson.json` dựa theo file mẫu `firebase_jetson.example.json` và điền `apiKey`, `databaseURL`, `email`, `password` của dự án Firebase.
 
-**4. Chạy camera CSI thời gian thực trên Jetson Nano:**
+**4. Chạy camera CSI thời gian thực trên Jetson Nano** *(mặc định dùng camera CSI, thêm `--image duong_dan.jpg` nếu muốn thử trên ảnh tĩnh)*:
 ```bash
-# Chế độ 1: Chạy ngầm nhẹ nhất (chỉ xử lý AI)
-python3 predict_jetson.py --engine best-416.engine --camera
+# Chế độ 1: Chạy ngầm nhẹ nhất (chỉ xử lý AI, không mở màn hình)
+python3 predict_jetson.py --engine best-416.engine
 
 # Chế độ 2: Chạy AI + đẩy cảnh báo lên Firebase + phát video sang Web (cổng 8080)
-python3 predict_jetson.py --engine best-416.engine --camera \
+python3 predict_jetson.py --engine best-416.engine \
   --firebase-config firebase_jetson.json --stream-port 8080
 
 # Chế độ 3: Chạy AI + mở cửa sổ xem trực tiếp (dùng màn hình hoặc TigerVNC)
-python3 predict_jetson.py --engine best-416.engine --camera --show
+python3 predict_jetson.py --engine best-416.engine --show
 ```
 
 *(Xem thêm chi tiết kiểm tra camera CSI và xử lý lỗi tại [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).)*

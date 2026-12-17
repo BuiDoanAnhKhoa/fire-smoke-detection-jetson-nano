@@ -1,25 +1,29 @@
-# Web Dashboard tích hợp PBL5 · ESP32 + Jetson Nano AI
+# Web Dashboard giám sát PBL5 (ESP32 + Jetson Nano AI)
 
-Trang web thuần HTML/JS hiển thị đồng thời:
-- **Khối AI Camera (Jetson Nano 2GB · YOLOv8n):** đọc nhánh `/ai_camera/latest` trên Firebase (trạng thái lửa/khói, độ tin cậy, FPS, trạng thái Online/Offline).
-- **Khối Hệ thống nhúng (ESP32):** giữ nguyên 100% logic đọc `/sensor_logs/latest` và gửi lệnh `/commands` từ dự án của nhóm.
+Giao diện web viết bằng HTML/CSS/JavaScript thuần, hiển thị đồng thời hai phân hệ qua Firebase Realtime Database:
 
-## Cách chạy nhanh (trên laptop)
+- **Khối AI Camera (Jetson Nano 2GB · YOLOv8n):** đọc nhánh `/ai_camera/latest` (trạng thái lửa/khói, độ tin cậy, FPS, Online/Offline) và xem luồng video trực tiếp qua mạng LAN.
+- **Khối Hệ thống nhúng (ESP32):** đọc nhánh `/sensor_logs/latest` (nhiệt độ, độ ẩm, khí MQ-2, cảm biến lửa, servo, trạng thái còi/bơm) và gửi lệnh điều khiển qua `/commands`.
 
-1. Chép file `firebase-config.js` thật của nhóm vào ngay thư mục này (cùng cấp với `index.html`).
-2. Mở terminal tại thư mục `web-dashboard` và chạy:
+## 1. Mở Web Dashboard trên máy tính
+
+1. Tạo file cấu hình thật từ file mẫu rồi điền thông tin dự án Firebase của bạn:
+   ```bash
+   cp firebase-config.example.js firebase-config.js
+   ```
+2. Mở terminal tại thư mục `web-dashboard/` và khởi chạy máy chủ cục bộ:
    ```bash
    python3 -m http.server 8000 --bind 127.0.0.1
    ```
-3. Mở trình duyệt truy cập: `http://127.0.0.1:8000/`
-4. Đăng nhập bằng tài khoản Firebase của nhóm.
+3. Mở trình duyệt tại `http://127.0.0.1:8000/` và đăng nhập bằng tài khoản Firebase.
+4. Nhập địa chỉ luồng video của Jetson Nano (ví dụ `http://192.168.1.5:8080/video`) vào ô Video LAN trên giao diện.
 
-## Chạy phía Jetson Nano để đẩy dữ liệu AI lên web
+## 2. Chạy phía Jetson Nano để gửi dữ liệu và video lên Web
 
-1. Tạo file `~/pbl5-ai/firebase_jetson.json` trên Jetson Nano theo mẫu `fire-smoke-detection-jetson-nano/firebase_jetson.example.json`.
-2. Trên Jetson Nano, chạy:
+1. Trên Jetson Nano, tạo file `firebase_jetson.json` dựa theo `../firebase_jetson.example.json`.
+2. Chạy lệnh:
    ```bash
-   cd ~/pbl5-ai
-   /usr/bin/python3 predict_jetson.py --firebase-config firebase_jetson.json --output camera-result.jpg
+   python3 predict_jetson.py --engine best-416.engine \
+     --firebase-config firebase_jetson.json --stream-port 8080
    ```
-   *(Thêm `--show` nếu muốn mở kèm cửa sổ xem trên TigerVNC.)*
+   *(Thêm `--show` nếu muốn mở thêm cửa sổ xem trực tiếp trên desktop/TigerVNC.)*
