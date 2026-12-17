@@ -1,172 +1,147 @@
-# Fire & Smoke Detection — YOLOv8n / Jetson Nano
+# Hệ Thống Phát Hiện Lửa & Khói — YOLOv8n trên Jetson Nano (PBL5)
 
-A computer vision project that detects **fire and smoke** using a fine-tuned
-YOLOv8n model. Built as part of PBL5, with **NVIDIA Jetson Nano 2GB deployment and
-planned ESP32 sensor fusion**.
+Dự án thị giác máy tính thuộc đồ án **PBL5 — Hệ thống báo cháy thông minh** (Khoa Điện tử - Trí tuệ nhân tạo, Trường Đại học Bách khoa – Đại học Đà Nẵng).
 
-**Completed:** dataset auditing, visual grouping, GPU training, held-out evaluation,
-TensorRT FP16 deployment on Jetson Nano 2GB with live IMX219-160 camera inference
-(**28.71 FPS headless**, **22.0 FPS** with preview over VNC), and a Firebase + MJPEG
-Web Dashboard integrated alongside the group's ESP32 subsystem.
-
-| Model | Test mAP50 | Test mAP50–95 | Checkpoint | Training GPU |
-|---|---:|---:|---:|---|
-| YOLOv8n, fire + smoke | **84.98%** | **52.11%** | **5.95 MiB** | GTX 1650 SUPER, 4GB |
-
-## Target hardware
+Hệ thống dùng mô hình **YOLOv8n** tinh chỉnh trên bộ dữ liệu HomeFire để phát hiện **lửa (`fire`)** và **khói (`smoke`)**, tối ưu chạy trực tiếp trên **NVIDIA Jetson Nano 2GB** (camera CSI IMX219-160) bằng **TensorRT FP16**, sau đó đẩy trạng thái lên **Firebase Realtime Database** và phát video lên **Web Dashboard** tích hợp cùng phân hệ cảm biến **ESP32**.
 
 <p align="center">
-  <img src="pictures/hardware-jetsonNano-camera-IMX219-160.jpeg" alt="Project hardware: Jetson Nano connected to an IMX219 camera" width="420">
+  <img src="pictures/hardware-jetsonNano-camera-IMX219-160.jpeg" alt="Phần cứng Jetson Nano 2GB và camera IMX219-160" width="420">
 </p>
 
-The project's Jetson Nano and IMX219-160 camera are shown above. YOLOv8n (`416×416`,
-TensorRT 8.2 FP16) runs at **28.71 FPS headless** (**23.68 ms** GPU inference per frame,
-**32.98 ms** total AI latency) and pushes live fire/smoke status to Firebase while
-streaming MJPEG video to the web dashboard alongside the ESP32 subsystem (MQ-2, DHT11,
-IR flame sensor).
+---
 
-## What this project implements
+## 1. Kết quả chính
 
-- Audit image/label integrity and inspect duplicate or visually similar frames.
-- Keep detected visual groups together when creating train/validation/test splits.
-- Fine-tune COCO-pretrained YOLOv8n for two classes: `0 = fire`, `1 = smoke`.
-- Select the best checkpoint using validation mAP50–95, then evaluate on test data.
-- Run streaming inference with configurable confidence, input size, and device.
-- Preserve experiment settings, per-epoch metrics, model checksum, and result figures.
+- **Độ chính xác trên tập kiểm tra độc lập (1.300 ảnh HomeFire, checkpoint `models/best.pt`):**
 
-Ultralytics/PyTorch provide the network and optimizer implementations. This
-repository contains the project-specific preparation, training, inference, and
-reporting workflow.
+| Lớp đối tượng | Precision | Recall | F1-score | AP@50 | AP@50–95 |
+|---|---:|---:|---:|---:|---:|
+| Lửa (`fire`) | 90,66% | 87,87% | 89,24% | 91,31% | 58,06% |
+| Khói (`smoke`) | 86,60% | 67,69% | 75,99% | 78,66% | 46,16% |
+| **Trung bình 2 lớp** | **88,63%** | **77,78%** | **82,62%** | **84,98%** | **52,11%** |
 
-```mermaid
-flowchart LR
-    A[HomeFire dataset] --> B[Audit and visual grouping]
-    B --> C[Train YOLOv8n]
-    C --> D[Select best.pt on validation]
-    D --> E[Held-out evaluation]
-    D --> F[Image / video / webcam inference]
-    D --> G[ONNX and TensorRT on Jetson Nano]
-    G -. Planned .-> H[Camera + MQTT sensor fusion]
+- **Hiệu năng đo thực tế trên Jetson Nano 2GB (TensorRT 8.2 FP16, đầu vào `416 × 416`, camera `1280 × 720`):**
+  - Độ trễ trung bình 1 khung hình: **32,98 ms** (tiền xử lý `8,53 ms`, suy luận GPU `23,68 ms`, lọc khung NMS `0,76 ms`).
+  - Chạy ngầm không mở màn hình: **28,71 FPS**.
+  - Chạy AI + đẩy Firebase + phát video sang Web Dashboard: **~24,5 FPS** (AI) / **8 FPS** (video trên Web).
+  - Chạy AI + mở cửa sổ xem trực tiếp qua TigerVNC: **22,0 FPS** ổn định liên tục ~9 phút (12.390 khung), nhiệt độ CPU/GPU ~35 °C.
+
+---
+
+## 2. Cấu trúc thư mục
+
+```text
+├── models/best.pt                # Trọng số YOLOv8n đã huấn luyện (dùng chạy thử ngay)
+├── predict_fire.py               # Chạy nhận diện ảnh, video hoặc webcam trên máy tính
+├── train_local.py                # Huấn luyện và đánh giá lại mô hình trên GPU máy tính
+├── predict_jetson.py             # Chạy nhận diện TensorRT trên Jetson Nano (camera CSI / ảnh)
+├── firebase_sync.py              # Gửi trạng thái AI (/ai_camera/latest) lên Firebase
+├── mjpeg_stream.py               # Phát luồng video nhẹ (MJPEG) từ Jetson Nano sang Web
+├── firebase_jetson.example.json  # File mẫu cấu hình Firebase cho Jetson Nano
+├── web-dashboard/                # Giao diện Web giám sát chung ESP32 + Jetson Nano AI
+├── support/                      # Công cụ kiểm tra dữ liệu, gom nhóm ảnh và tính chỉ số
+├── results/                      # Biểu đồ, bảng số liệu và ảnh kết quả kiểm tra
+└── docs/DEPLOYMENT.md            # Hướng dẫn chi tiết triển khai trên Jetson Nano
 ```
 
-## Results
+---
 
-The October 1–2, 2026 run used 6,500 HomeFire images: **3,900 train / 1,300
-validation / 1,300 test**. Training stopped at epoch 112; **epoch 72** was selected.
-The training loop took approximately **3 hours 8 minutes**.
+## 3. Hướng dẫn chạy nhanh sau khi clone về
 
-| Test class | Precision | Recall | F1 | AP50 | AP50–95 |
-|---|---:|---:|---:|---:|---:|
-| Fire | 90.66% | 87.87% | 89.24% | 91.31% | 58.06% |
-| Smoke | 86.60% | 67.69% | 75.99% | 78.66% | 46.16% |
-| Class mean | 88.63% | 77.78% | 82.62% | 84.98% | 52.11% |
+### Bước 0: Tải mã nguồn về máy
 
-![Validation and test metrics](results/best_model_metrics.png)
+```bash
+git clone https://github.com/BuiDoanAnhKhoa/fire-smoke-detection-jetson-nano.git
+cd fire-smoke-detection-jetson-nano
+```
 
-![Best-checkpoint selection across training](results/best_checkpoint_selection.png)
+---
 
-See the [experiment report](results/REPORT.md), [raw test metrics](results/metrics_test.json),
-[training history](results/results.csv), and [test predictions](results/evaluation_test/val_batch0_pred.jpg).
+### Cách 1: Chạy thử ngay trên máy tính (không cần Jetson Nano hay bộ dữ liệu)
 
-**Limitations:** smoke recall is the main weakness. Visual grouping reduces
-detected overlap but does not establish complete source-video independence.
-These are offline dataset results; they do not establish camera accuracy,
-Jetson speed, or end-to-end alarm reliability. Precision/recall/F1 use the
-evaluator's operating point, not necessarily the inference default of 0.25.
+Trọng số `models/best.pt` đã có sẵn trong repo. Yêu cầu **Python 3.10**.
 
-## Try inference on a computer
-
-Use Python 3.10. If you already have a working environment, activate it. Otherwise:
-
+**1. Cài môi trường:**
 ```bash
 python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cpu
-python -m pip install -r requirements.txt
-python support/check_laptop.py
+source .venv/bin/activate          # Trên Windows PowerShell: .\.venv\Scripts\Activate.ps1
+pip install torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements.txt
 ```
 
-These instructions target CPU inference on Linux/Windows; they are not Jetson
-installation instructions. On Windows PowerShell, activate with
-`.\.venv\Scripts\Activate.ps1`. On macOS, install the same torch/torchvision
-versions without the CPU index URL. GPU training needs a compatible CUDA build.
-
-The trained checkpoint is included at `models/best.pt`; the dataset is not needed
-for inference.
-
+**2. Chạy nhận diện trên ảnh, video hoặc webcam:**
 ```bash
-# Your own photo or recorded video
-python predict_fire.py --source /path/to/photo.jpg --save
-python predict_fire.py --source /path/to/video.mp4 --save
+# Chạy trên ảnh hoặc video của bạn (kết quả lưu vào thư mục results/predictions/)
+python predict_fire.py --source duong_dan_anh.jpg --save
+python predict_fire.py --source duong_dan_video.mp4 --save
 
-# Webcam; requires a working camera and graphical desktop
+# Chạy trực tiếp bằng webcam máy tính (nhấn phím q để thoát)
 python predict_fire.py --source 0 --show
 ```
 
-Press **q** in the display window or **Ctrl+C** to stop. Predictions are written
-under `results/predictions/`. Saved dataset evaluation examples are available
-in [results/evaluation_test/](results/evaluation_test/) for inspection.
+---
 
-## Training and data preparation
+### Cách 2: Chạy trên Jetson Nano 2GB (camera CSI + đồng bộ Web)
 
-The dataset is intentionally excluded. Place your local HomeFire copy at
-`HomeFire/` in this repository, with `train`, `val`, and `test` image/label folders.
-Obtain the COCO initialization from the pinned source in [models/SOURCE.md](models/SOURCE.md)
-and save it as `models/yolov8n.pt`; its expected checksum is recorded there.
-
+**1. Xuất file ONNX (chạy 1 lần trên máy tính):**
 ```bash
-python support/audit_homefire.py
-python support/group_homefire.py
-python train_local.py --name homefire_v2
+yolo export model=models/best.pt format=onnx imgsz=416 opset=12 simplify=True
+# Đổi tên thành best-416.onnx rồi chép sang Jetson Nano
 ```
 
-The grouping script writes `HomeFire/data_grouped.yaml` and image lists. The
-training script uses 640 input, batch 8, FP32, AdamW, seed 42, patience 40, and an
-eight-hour cap. Training requires a CUDA-capable GPU. The [configuration examples](config_examples/README.md)
-explain the difference between directory splits and grouped image lists.
-
-The current training entry point was simplified after the experiment for
-readability. The [original training source](support/history/original_scripts/train_local.py)
-is an archival snapshot, not the current entry point. Recorded settings remain in
-[results/args.yaml](results/args.yaml). Original split manifests are absent from
-this transfer package; regenerating splits requires the same dataset and should
-be audited before claiming exact reproduction of the published scores.
-
-## Repository layout
-
-```text
-├── predict_jetson.py     # TensorRT inference on CSI camera or still image
-├── firebase_sync.py      # Non-blocking Firebase RTDB status publisher (/ai_camera/latest)
-├── mjpeg_stream.py       # Low-latency MJPEG video streamer for the web dashboard
-├── web-dashboard/        # Integrated ESP32 + Jetson Nano AI web dashboard (HTML/JS)
-├── predict_fire.py       # Image, video, and webcam inference (PC)
-├── train_local.py        # Training and best-checkpoint evaluation
-├── requirements.txt      # Project dependencies; install PyTorch separately
-├── models/               # Trained best.pt and pretrained-model provenance
-├── config_examples/      # Dataset YAML examples
-├── support/              # Audit, grouping, checks, metrics, source history
-├── results/              # Recorded metrics, settings, plots, examples
-├── pictures/             # Jetson/camera and ESP32 hardware photographs
-└── docs/                 # Deployment guide and verification records
+**2. Biên dịch sang TensorRT FP16 (chạy 1 lần trên Jetson Nano):**
+```bash
+/usr/src/tensorrt/bin/trtexec --onnx=best-416.onnx --saveEngine=best-416.engine --fp16
 ```
 
-## Deployment roadmap
+**3. Cấu hình Firebase (tùy chọn, nếu muốn đẩy cảnh báo lên Web):**
+- Tạo file `firebase_jetson.json` dựa theo file mẫu `firebase_jetson.example.json` và điền `apiKey`, `databaseURL`, `email`, `password` của dự án Firebase.
 
-- [x] Train and evaluate YOLOv8n on the desktop GPU.
-- [x] Package model weights, inference code, and experiment evidence.
-- [x] Verify JetPack/TensorRT versions and the IMX219 camera.
-- [x] Export ONNX and verify predictions against PyTorch.
-- [x] Build a TensorRT engine on the Jetson Nano and run still-image verification.
-- [x] Measure sustained CSI camera FPS, GPU latency, RAM usage, and thermals on Jetson Nano 2GB.
-- [x] Integrate live Jetson Nano AI status + MJPEG video with the ESP32 Firebase Web Dashboard.
+**4. Chạy camera CSI thời gian thực trên Jetson Nano:**
+```bash
+# Chế độ 1: Chạy ngầm nhẹ nhất (chỉ xử lý AI)
+python3 predict_jetson.py --engine best-416.engine --camera
 
-See [the deployment roadmap](docs/DEPLOYMENT.md). Hardware optimization and sensor
-fusion are future milestones, not completed results.
+# Chế độ 2: Chạy AI + đẩy cảnh báo lên Firebase + phát video sang Web (cổng 8080)
+python3 predict_jetson.py --engine best-416.engine --camera \
+  --firebase-config firebase_jetson.json --stream-port 8080
 
-## Acknowledgments
+# Chế độ 3: Chạy AI + mở cửa sổ xem trực tiếp (dùng màn hình hoặc TigerVNC)
+python3 predict_jetson.py --engine best-416.engine --camera --show
+```
 
-Built with [Ultralytics YOLOv8](https://github.com/ultralytics/ultralytics),
-[PyTorch](https://pytorch.org/), OpenCV, NumPy, Pillow, and PyYAML.
-The underlying frameworks, pretrained weights, and dataset retain their
-respective licenses and terms. HomeFire images and labels are not distributed
-here; saved evaluation figures contain example thumbnails used in the report.
+*(Xem thêm chi tiết kiểm tra camera CSI và xử lý lỗi tại [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).)*
+
+---
+
+### Cách 3: Mở giao diện Web Dashboard (xem cả ESP32 và Camera AI)
+
+1. Sao chép file mẫu cấu hình Web và điền thông tin dự án Firebase của bạn:
+   ```bash
+   cp web-dashboard/firebase-config.example.js web-dashboard/firebase-config.js
+   ```
+2. Chạy máy chủ Web cục bộ:
+   ```bash
+   cd web-dashboard
+   python3 -m http.server 8000
+   ```
+3. Mở trình duyệt vào địa chỉ `http://127.0.0.1:8000`, đăng nhập bằng tài khoản Firebase và nhập địa chỉ luồng video của Jetson Nano (ví dụ `http://<IP-Jetson>:8080/video`).
+
+---
+
+## 4. Huấn luyện lại mô hình (tùy chọn)
+
+Nếu muốn tự huấn luyện lại từ đầu (cần máy tính có GPU NVIDIA):
+1. Đặt bộ dữ liệu vào thư mục `HomeFire/` (gồm các thư mục con `train`, `val`, `test`) và tải trọng số gốc `yolov8n.pt` vào `models/yolov8n.pt` (xem nguồn tại `models/SOURCE.md`).
+2. Chạy lần lượt 3 lệnh:
+   ```bash
+   python support/audit_homefire.py      # Kiểm tra lỗi ảnh và nhãn
+   python support/group_homefire.py      # Gom nhóm cảnh giống nhau và chia tập 60/20/20
+   python train_local.py --name homefire # Huấn luyện YOLOv8n và đánh giá trên tập test
+   ```
+
+---
+
+## Ghi chú bảo mật
+
+Các file chứa khóa bí mật (`firebase_jetson.json` và `web-dashboard/firebase-config.js`) đã được đưa vào `.gitignore` để không bao giờ bị đẩy lên GitHub.
